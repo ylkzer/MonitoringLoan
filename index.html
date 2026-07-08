@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor Jatuh Tempo Pinjaman</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:         #0D0F14;
+    --surface:    #161A23;
+    --surface2:   #1E2433;
+    --border:     #2A3047;
+    --text:       #E8EAF0;
+    --muted:      #6B748A;
+    --accent:     #4F9EFF;
+    --accent-dim: rgba(79,158,255,0.12);
+    --green:      #2ECC71;
+    --yellow:     #F4C542;
+    --orange:     #F4803E;
+    --red:        #E5534B;
+    --radius:     14px;
+    --radius-sm:  8px;
+    --mono:       'JetBrains Mono', monospace;
+    --sans:       'Plus Jakarta Sans', sans-serif;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 80px;
+  }
+
+  /* ─── Header ─────────────────────────────── */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(79,158,255,0.25);
+    border-radius: 99px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .header h1 {
+    font-size: clamp(24px, 5vw, 36px);
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin-bottom: 10px;
+  }
+  .header h1 span { color: var(--accent); }
+  .header p {
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 460px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* ─── Summary bar ─────────────────────────── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 900px;
+    margin: 0 auto 32px;
+  }
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    text-align: center;
+  }
+  .summary-card .label {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 6px;
+  }
+  .summary-card .value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .summary-card .value.danger  { color: var(--red); }
+  .summary-card .value.warning { color: var(--yellow); }
+  .summary-card .value.safe    { color: var(--green); }
+
+  /* ─── App cards ───────────────────────────── */
+  .cards-wrapper {
+    max-width: 900px;
+    margin: 0 auto;
+    display: grid;
+    gap: 20px;
+  }
+
+  .app-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .app-card:hover { border-color: rgba(79,158,255,0.35); }
+
+  /* card top strip per brand */
+  .app-card[data-app="shopeepay"]  { --brand: #EE4D2D; }
+  .app-card[data-app="spinjam"]    { --brand: #7C3AED; }
+  .app-card[data-app="julo"]       { --brand: #0B7BFF; }
+  .app-card[data-app="kredivo"]    { --brand: #E53935; }
+  .app-card[data-app="superbank"]  { --brand: #00BFA5; }
+  .app-card[data-app="brimo"]      { --brand: #003D7C; }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .card-header::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px; height: 100%;
+    background: var(--brand);
+    border-radius: 0 0 0 0;
+  }
+  .app-icon {
+    width: 42px; height: 42px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    background: rgba(255,255,255,0.06);
+    flex-shrink: 0;
+  }
+  .app-meta { flex: 1; }
+  .app-name {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--text);
+  }
+  .app-type {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+    margin-top: 2px;
+  }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 99px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+  }
+  .status-pill.safe    { background: rgba(46,204,113,.12); color: var(--green); border-color: rgba(46,204,113,.25); }
+  .status-pill.warning { background: rgba(244,197,66,.12); color: var(--yellow); border-color: rgba(244,197,66,.25); }
+  .status-pill.danger  { background: rgba(229,83,75,.12);  color: var(--red);    border-color: rgba(229,83,75,.25); }
+  .status-pill.empty   { background: var(--surface2); color: var(--muted); border-color: var(--border); }
+
+  /* card body: form fields */
+  .card-body {
+    padding: 20px 22px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+
+  .field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .07em;
+  }
+
+  .field input, .field select, .field textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    padding: 10px 13px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79,158,255,.12);
+  }
+  .field input[type="date"] { font-family: var(--mono); font-size: 13px; }
+  .field input[type="number"] { font-family: var(--mono); }
+  .field textarea { resize: none; height: 64px; line-height: 1.5; }
+  .field select option { background: var(--surface2); }
+
+  /* countdown display */
+  .countdown-bar {
+    grid-column: 1 / -1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .countdown-bar .cd-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .07em;
+  }
+  .countdown-bar .cd-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .progress-wrap {
+    width: 100%;
+    height: 5px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width .4s;
+    background: var(--green);
+  }
+  .progress-fill.warning { background: var(--yellow); }
+  .progress-fill.danger  { background: var(--red); }
+  .progress-fill.overdue { background: var(--red); width: 100% !important; }
+
+  /* action row */
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    border: none;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { opacity: .88; }
+  .btn-danger {
+    background: rgba(229,83,75,.12);
+    border: 1px solid rgba(229,83,75,.25);
+    color: var(--red);
+  }
+  .btn-danger:hover { background: rgba(229,83,75,.22); }
+
+  /* toast */
+  #toast {
+    position: fixed;
+    bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 22px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    transition: transform .3s, opacity .3s;
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 999;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">💳 Debt Tracker</div>
+  <h1>Monitor <span>Jatuh Tempo</span> Pinjaman</h1>
+  <p>Pantau semua cicilan & tagihan fintech kamu dalam satu halaman. Data tersimpan otomatis di browser.</p>
+</div>
+
+<!-- Summary -->
+<div class="summary-grid">
+  <div class="summary-card">
+    <div class="label">Total Hutang Aktif</div>
+    <div class="value" id="sum-total">Rp 0</div>
+  </div>
+  <div class="summary-card">
+    <div class="label">Jatuh Tempo ≤ 7 Hari</div>
+    <div class="value danger" id="sum-urgent">0</div>
+  </div>
+  <div class="summary-card">
+    <div class="label">Jatuh Tempo ≤ 30 Hari</div>
+    <div class="value warning" id="sum-soon">0</div>
+  </div>
+</div>
+
+<!-- Cards -->
+<div class="cards-wrapper" id="cards-wrapper"></div>
+
+<div id="toast"></div>
+
+<script>
+const APPS = [
+  { id:'shopeepay', name:'ShopeePay Later', type:'Paylater / Cicilan', icon:'🛍️' },
+  { id:'spinjam',   name:'SPinjam',          type:'Pinjaman Tunai',     icon:'🌀' },
+  { id:'julo',      name:'JULO',             type:'Pinjaman Tunai',     icon:'💎' },
+  { id:'kredivo',   name:'Kredivo',          type:'Paylater / Kredit',  icon:'💳' },
+  { id:'superbank', name:'Superbank',        type:'Pinjaman Digital',   icon:'🏦' },
+  { id:'brimo',     name:'BRImo',            type:'Kredit / Pinjaman',  icon:'🔵' },
+];
+
+const STORAGE_KEY = 'debt_tracker_v2';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function daysDiff(dateStr) {
+  if (!dateStr) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const due   = new Date(dateStr); due.setHours(0,0,0,0);
+  return Math.round((due - today) / 86400000);
+}
+
+function statusFromDays(d) {
+  if (d === null) return 'empty';
+  if (d < 0)   return 'danger';
+  if (d <= 7)  return 'danger';
+  if (d <= 30) return 'warning';
+  return 'safe';
+}
+
+function statusLabel(d) {
+  if (d === null) return '— Belum diisi';
+  if (d < 0) return `⚠ Lewat ${Math.abs(d)} hari`;
+  if (d === 0) return '🔴 Jatuh tempo HARI INI';
+  if (d === 1) return '🔴 Besok jatuh tempo!';
+  return `${d} hari lagi`;
+}
+
+function fmtRp(val) {
+  const n = parseInt((val||'').toString().replace(/\D/g,''), 10);
+  if (isNaN(n) || n === 0) return 'Rp 0';
+  return 'Rp ' + n.toLocaleString('id-ID');
+}
+
+function progressPct(startStr, dueStr) {
+  if (!startStr || !dueStr) return 0;
+  const s = new Date(startStr); s.setHours(0,0,0,0);
+  const e = new Date(dueStr);   e.setHours(0,0,0,0);
+  const t = new Date();         t.setHours(0,0,0,0);
+  const total = e - s;
+  if (total <= 0) return 100;
+  const elapsed = t - s;
+  return Math.max(0, Math.min(100, (elapsed / total) * 100));
+}
+
+function buildCard(app, data) {
+  const d = data[app.id] || {};
+  const days = daysDiff(d.due_date);
+  const st   = statusFromDays(days);
+  const pct  = progressPct(d.start_date, d.due_date);
+  const pfClass = st === 'empty' ? '' : (pct >= 100 ? 'overdue' : (st === 'safe' ? '' : st));
+
+  return `
+  <div class="app-card" data-app="${app.id}" id="card-${app.id}">
+    <div class="card-header">
+      <div class="app-icon">${app.icon}</div>
+      <div class="app-meta">
+        <div class="app-name">${app.name}</div>
+        <div class="app-type">${app.type}</div>
+      </div>
+      <span class="status-pill ${st}" id="pill-${app.id}">${
+        st === 'empty'   ? 'Kosong'  :
+        st === 'safe'    ? 'Aman'    :
+        st === 'warning' ? 'Segera'  : (days < 0 ? 'Terlambat' : 'Mendesak')
+      }</span>
+    </div>
+
+    <div class="card-body">
+      <!-- Row 1 -->
+      <div class="field">
+        <label>Jumlah Pinjaman (Rp)</label>
+        <input type="number" id="${app.id}-amount" placeholder="0"
+               value="${d.amount||''}" oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Cicilan / Bulan (Rp)</label>
+        <input type="number" id="${app.id}-installment" placeholder="0"
+               value="${d.installment||''}" oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Tenor (Bulan)</label>
+        <input type="number" id="${app.id}-tenor" placeholder="0" min="1" max="60"
+               value="${d.tenor||''}" oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Bunga / Biaya (%)</label>
+        <input type="number" id="${app.id}-rate" placeholder="0.00" step="0.01"
+               value="${d.rate||''}" oninput="onFieldChange('${app.id}')">
+      </div>
+
+      <!-- Row 2 -->
+      <div class="field">
+        <label>Tanggal Pinjam</label>
+        <input type="date" id="${app.id}-start_date" value="${d.start_date||''}"
+               oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Tanggal Jatuh Tempo</label>
+        <input type="date" id="${app.id}-due_date" value="${d.due_date||''}"
+               oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Sisa Hutang (Rp)</label>
+        <input type="number" id="${app.id}-remaining" placeholder="0"
+               value="${d.remaining||''}" oninput="onFieldChange('${app.id}')">
+      </div>
+      <div class="field">
+        <label>Status Cicilan</label>
+        <select id="${app.id}-status" onchange="onFieldChange('${app.id}')">
+          <option value="" ${!d.status?'selected':''}>— Pilih</option>
+          <option value="aktif"    ${d.status==='aktif'?'selected':''}>Aktif / Berjalan</option>
+          <option value="lunas"    ${d.status==='lunas'?'selected':''}>Lunas ✅</option>
+          <option value="macet"    ${d.status==='macet'?'selected':''}>Macet ⚠</option>
+          <option value="restruk"  ${d.status==='restruk'?'selected':''}>Restrukturisasi</option>
+        </select>
+      </div>
+
+      <!-- Countdown bar -->
+      <div class="countdown-bar" id="cd-${app.id}">
+        <div>
+          <div class="cd-label">Sisa Hari</div>
+          <div class="cd-value ${st}" id="cd-val-${app.id}">${statusLabel(days)}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="cd-label">Jumlah Terhutang</div>
+          <div class="cd-value" id="cd-amt-${app.id}" style="color:var(--text)">${fmtRp(d.remaining||d.amount)}</div>
+        </div>
+        <div class="progress-wrap" style="width:100%">
+          <div class="progress-fill ${pfClass}" id="pf-${app.id}" style="width:${pct}%"></div>
+        </div>
+      </div>
+
+      <!-- Catatan -->
+      <div class="field full">
+        <label>Catatan</label>
+        <textarea id="${app.id}-notes" placeholder="Nomor rekening, kode bayar, atau info tambahan..."
+                  oninput="onFieldChange('${app.id}')">${d.notes||''}</textarea>
+      </div>
+    </div>
+
+    <div class="card-footer">
+      <button class="btn btn-danger"  onclick="clearCard('${app.id}')">Hapus Data</button>
+      <button class="btn btn-ghost"   onclick="cancelCard('${app.id}')">Batal</button>
+      <button class="btn btn-primary" onclick="saveCard('${app.id}')">💾 Simpan</button>
+    </div>
+  </div>`;
+}
+
+// Track unsaved snapshots
+const _snap = {};
+
+function getFieldVal(appId, field) {
+  const el = document.getElementById(`${appId}-${field}`);
+  return el ? el.value : '';
+}
+
+function onFieldChange(appId) {
+  // Mark as dirty (live update countdown)
+  updateCountdown(appId);
+  updateSummary();
+}
+
+function updateCountdown(appId) {
+  const due   = getFieldVal(appId, 'due_date');
+  const start = getFieldVal(appId, 'start_date');
+  const amt   = getFieldVal(appId, 'remaining') || getFieldVal(appId, 'amount');
+  const days  = daysDiff(due);
+  const st    = statusFromDays(days);
+  const pct   = progressPct(start, due);
+  const pfClass = st === 'empty' ? '' : (pct >= 100 ? 'overdue' : (st === 'safe' ? '' : st));
+
+  const cdVal = document.getElementById(`cd-val-${appId}`);
+  const cdAmt = document.getElementById(`cd-amt-${appId}`);
+  const pf    = document.getElementById(`pf-${appId}`);
+  const pill  = document.getElementById(`pill-${appId}`);
+
+  if (cdVal) { cdVal.className = `cd-value ${st}`; cdVal.textContent = statusLabel(days); }
+  if (cdAmt) cdAmt.textContent = fmtRp(amt);
+  if (pf)    { pf.className = `progress-fill ${pfClass}`; pf.style.width = pct + '%'; }
+  if (pill)  {
+    pill.className = `status-pill ${st}`;
+    pill.textContent = st === 'empty'?'Kosong': st === 'safe'?'Aman': st === 'warning'?'Segera': (days < 0?'Terlambat':'Mendesak');
+  }
+}
+
+function saveCard(appId) {
+  const data = loadData();
+  data[appId] = {
+    amount:      getFieldVal(appId,'amount'),
+    installment: getFieldVal(appId,'installment'),
+    tenor:       getFieldVal(appId,'tenor'),
+    rate:        getFieldVal(appId,'rate'),
+    start_date:  getFieldVal(appId,'start_date'),
+    due_date:    getFieldVal(appId,'due_date'),
+    remaining:   getFieldVal(appId,'remaining'),
+    status:      getFieldVal(appId,'status'),
+    notes:       getFieldVal(appId,'notes'),
+  };
+  _snap[appId] = { ...data[appId] };
+  saveData(data);
+  showToast(`✅ Data ${APPS.find(a=>a.id===appId)?.name} berhasil disimpan`);
+  updateSummary();
+}
+
+function cancelCard(appId) {
+  const snap = _snap[appId];
+  if (!snap) return;
+  Object.entries(snap).forEach(([k,v]) => {
+    const el = document.getElementById(`${appId}-${k}`);
+    if (el) el.value = v;
+  });
+  updateCountdown(appId);
+  updateSummary();
+  showToast('↩ Perubahan dibatalkan');
+}
+
+function clearCard(appId) {
+  if (!confirm(`Hapus semua data ${APPS.find(a=>a.id===appId)?.name}?`)) return;
+  const data = loadData();
+  delete data[appId];
+  saveData(data);
+  delete _snap[appId];
+  // reset fields
+  ['amount','installment','tenor','rate','start_date','due_date','remaining','status','notes'].forEach(f => {
+    const el = document.getElementById(`${appId}-${f}`);
+    if (el) el.value = f === 'status' ? '' : '';
+  });
+  updateCountdown(appId);
+  updateSummary();
+  showToast(`🗑 Data ${APPS.find(a=>a.id===appId)?.name} dihapus`);
+}
+
+function updateSummary() {
+  const data = loadData();
+  let total = 0, urgent = 0, soon = 0;
+  APPS.forEach(app => {
+    const d = data[app.id] || {};
+    const n = parseInt(d.remaining || d.amount || '0');
+    if (!isNaN(n)) total += n;
+    const days = daysDiff(d.due_date);
+    if (days !== null) {
+      if (days <= 7)  urgent++;
+      if (days <= 30) soon++;
+    }
+  });
+  document.getElementById('sum-total').textContent  = fmtRp(total.toString());
+  document.getElementById('sum-urgent').textContent = urgent;
+  document.getElementById('sum-soon').textContent   = soon;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// Init
+function init() {
+  const data = loadData();
+  const wrapper = document.getElementById('cards-wrapper');
+  wrapper.innerHTML = APPS.map(a => buildCard(a, data)).join('');
+
+  // save snapshots from stored data
+  APPS.forEach(a => { _snap[a.id] = { ...(data[a.id] || {}) }; });
+
+  updateSummary();
+}
+
+init();
+</script>
+</body>
+</html>
